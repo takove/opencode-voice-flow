@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+
+.venv/
+.venv313/
+__pycache__/
+*.pyc
+
+.DS_Store
+
+# Generated local media/temp artifacts
+*.wav
+*.mp3
+*.aiff
+tmp/
+temp/

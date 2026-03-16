@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live Oscars Translate</title>
+    <style>
+      :root {
+        --bg: #060a11;
+        --panel: rgba(9, 18, 31, 0.74);
+        --line: rgba(255, 255, 255, 0.09);
+        --text: #f4f7ff;
+        --muted: #9eb2cc;
+        --accent: #ffca45;
+        --source: #9cc6ff;
+        --target: #ffeaa6;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 20% 20%, #162238 0%, transparent 45%),
+          radial-gradient(circle at 80% 10%, #2a1d0f 0%, transparent 40%),
+          linear-gradient(130deg, #04070d, #07101e 55%, #0b0d13);
+        color: var(--text);
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+      }
+
+      .wrap {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        padding: 2.4vh 3vw 2.8vh;
+        gap: 1.6vh;
+      }
+
+      .header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 0.2vh 0.4vw;
+      }
+
+      .title {
+        font-size: clamp(1.1rem, 1.35vw, 1.7rem);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .status {
+        font-size: clamp(0.8rem, 0.95vw, 1.05rem);
+        color: var(--muted);
+      }
+
+      .board {
+        flex: 1;
+        min-height: 0;
+        background: linear-gradient(180deg, rgba(10, 20, 35, 0.56), rgba(7, 13, 24, 0.7));
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 30px 70px rgba(0, 0, 0, 0.42);
+        overflow: hidden;
+      }
+
+      .items {
+        height: 100%;
+        overflow-y: auto;
+        padding: 1.3vh 1.2vw 1.6vh;
+        scroll-behavior: smooth;
+      }
+
+      .items::-webkit-scrollbar {
+        width: 8px;
+      }
+      .items::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.16);
+        border-radius: 999px;
+      }
+
+      .caption {
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        background: rgba(5, 11, 19, 0.65);
+        border-radius: 14px;
+        padding: 1.05vh 0.95vw;
+        margin-bottom: 1vh;
+        opacity: 0;
+        transform: translateY(12px);
+        animation: reveal 420ms cubic-bezier(0.2, 0.76, 0.25, 1) forwards;
+      }
+
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        color: var(--muted);
+        margin-bottom: 0.44rem;
+        font-size: clamp(0.72rem, 0.84vw, 0.95rem);
+      }
+
+      .badge {
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        padding: 0.1rem 0.5rem;
+        letter-spacing: 0.03em;
+      }
+
+      .line {
+        line-height: 1.32;
+      }
+
+      .source {
+        font-size: clamp(1.22rem, 1.7vw, 2.1rem);
+        color: var(--source);
+        margin-bottom: 0.35rem;
+      }
+
+      .target {
+        font-size: clamp(2.05rem, 3.85vw, 4.8rem);
+        font-weight: 630;
+        color: var(--target);
+      }
+
+      .hint {
+        font-size: clamp(0.74rem, 0.88vw, 0.95rem);
+        color: var(--muted);
+        text-align: right;
+        padding-right: 0.2vw;
+      }
+
+      @keyframes reveal {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 900px) {
+        .wrap {
+          padding: 2vh 4vw 2.3vh;
+        }
+        .source {
+          font-size: clamp(1.18rem, 4.2vw, 1.8rem);
+        }
+        .target {
+          font-size: clamp(1.72rem, 7.2vw, 2.7rem);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <div class="title">Oscars Live Translate</div>
+        <div id="status" class="status">Connecting...</div>
+      </div>
+      <div class="board">
+        <div id="items" class="items"></div>
+      </div>
+      <div class="hint">Tip: press Ctrl+Cmd+F for fullscreen on Mac.</div>
+    </div>
+
+    <script>
+      const itemsEl = document.getElementById("items");
+      const statusEl = document.getElementById("status");
+      let lastId = 0;
+
+      function setStatus(text) {
+        statusEl.textContent = text;
+      }
+
+      function addCaption(ev) {
+        const card = document.createElement("article");
+        card.className = "caption";
+        card.innerHTML = `
+          <div class="meta">
+            <span class="badge">${ev.source_language.toUpperCase()} -> ${ev.target_language.toUpperCase()}</span>
+            <span>${ev.timestamp}</span>
+          </div>
+          <div class="line source">${escapeHtml(ev.source_text)}</div>
+          <div class="line target">${escapeHtml(ev.translated_text)}</div>
+        `;
+        itemsEl.appendChild(card);
+        while (itemsEl.children.length > 20) {
+          itemsEl.removeChild(itemsEl.firstChild);
+        }
+        itemsEl.scrollTop = itemsEl.scrollHeight;
+      }
+
+      function escapeHtml(s) {
+        return s
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      async function bootstrap() {
+        try {
+          const resp = await fetch("/captions", { cache: "no-store" });
+          const data = await resp.json();
+          const items = Array.isArray(data.items) ? data.items : [];
+          for (const ev of items) {
+            addCaption(ev);
+            if (Number(ev.id) > lastId) lastId = Number(ev.id);
+          }
+        } catch (_) {}
+      }
+
+      function connect() {
+        setStatus("Live");
+        const es = new EventSource(`/events?last_id=${lastId}`);
+        es.onmessage = (message) => {
+          try {
+            const ev = JSON.parse(message.data);
+            if (Number(ev.id) > lastId) {
+              lastId = Number(ev.id);
+              addCaption(ev);
+            }
+          } catch (_) {}
+        };
+        es.onerror = () => {
+          setStatus("Reconnecting...");
+          es.close();
+          setTimeout(connect, 1200);
+        };
+      }
+
+      bootstrap().then(connect);
+    </script>
+  </body>
+</html>
